@@ -1,0 +1,14 @@
+const fs = require('node:fs');
+const dir = '/app/dist';
+const before = '\t\tconst hostPort = await this.resolveHostPort(port);\n\t\treturn { url: `http://${this.config.host}:${hostPort}` };';
+const after = '\t\tif (this.config.host === "container-network") return { url: `http://${this.name}:${port}` };\n' + before;
+const matches = fs.readdirSync(dir).filter(name => name.endsWith('.mjs')).filter(name => fs.readFileSync(`${dir}/${name}`, 'utf8').includes(before));
+if (matches.length !== 1) throw new Error(`Expected one pinned Docker adapter, found ${matches.length}`);
+const file = `${dir}/${matches[0]}`;
+const source = fs.readFileSync(file, 'utf8');
+if (source.split(before).length !== 2) throw new Error('Ambiguous adapter patch');
+const runBefore = 'args.push(this.config.image, "sleep", "infinity");';
+const runAfter = 'args.push(...(this.config.host === "container-network" ? ["--pull=never"] : []), this.config.image, "sleep", "infinity");';
+if (source.split(runBefore).length !== 2) throw new Error('Unexpected container launch command');
+fs.writeFileSync(file, source.replace(before, after).replace(runBefore, runAfter));
+console.log(`Direct container-network routing installed in ${matches[0]}`);

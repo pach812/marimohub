@@ -1,0 +1,8 @@
+FROM docker:28.3.2-cli@sha256:a07d3db92e0ca51de11fd47c9b45257a7c3d64a5b6dae2393382a86a100f42a5 AS dockercli
+FROM ghcr.io/marimo-team/marimohub:0.5.3@sha256:d9fa187be84625ac2953f810ae7646b3e31c99c1f70ddc6a7ffe57f4a9fba563
+COPY --from=dockercli /usr/local/bin/docker /usr/local/bin/docker
+RUN node -e 'const fs=require("fs");const p="/app/public/index.html";fs.writeFileSync(p,fs.readFileSync(p,"utf8").replace(/<link\b[^>]*https:\/\/fonts\.(?:googleapis|gstatic)\.com[^>]*>/g,""));'
+COPY docker/patch-container-network.cjs /tmp/patch-container-network.cjs
+RUN node /tmp/patch-container-network.cjs && rm /tmp/patch-container-network.cjs
+COPY docker/patch-marimo-proxy-origin.cjs /tmp/patch-marimo-proxy-origin.cjs
+RUN node /tmp/patch-marimo-proxy-origin.cjs && rm /tmp/patch-marimo-proxy-origin.cjs

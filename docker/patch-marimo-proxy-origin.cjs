@@ -1,0 +1,11 @@
+const fs = require('node:fs');
+const dir = '/app/dist';
+const before = 'host: target.host,\n\t\t\t\torigin: target.origin,';
+const after = 'host: `localhost:${target.port || (target.protocol === "https:" ? 443 : 80)}`,\n\t\t\t\torigin: `${target.protocol}//localhost:${target.port || (target.protocol === "https:" ? 443 : 80)}`,';
+const matches = fs.readdirSync(dir).filter(n => n.endsWith('.mjs')).filter(n => fs.readFileSync(`${dir}/${n}`, 'utf8').includes(before));
+if (matches.length !== 1) throw new Error(`Expected one pinned WebSocket proxy, found ${matches.length}`);
+const file = `${dir}/${matches[0]}`;
+const source = fs.readFileSync(file, 'utf8');
+if (source.split(before).length !== 2) throw new Error('Ambiguous WebSocket origin patch');
+fs.writeFileSync(file, source.replace(before, after));
+console.log('Authenticated kernel WebSocket loopback origin installed');

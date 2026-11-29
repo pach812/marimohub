@@ -1,0 +1,182 @@
+name: ${COMPOSE_PROJECT_NAME:-marimohub-vm}
+networks:
+  control:
+    name: ${COMPOSE_PROJECT_NAME:-marimohub-vm}_control
+    internal: true
+  edge:
+    name: ${COMPOSE_PROJECT_NAME:-marimohub-vm}_edge
+  kernels:
+    name: ${COMPOSE_PROJECT_NAME:-marimohub-vm}-kernels
+    internal: true
+services:
+  gateway:
+    restart: unless-stopped
+    image: docker.io/library/caddy:2.10.2@sha256:c3d7ee5d2b11f9dc54f947f68a734c84e9c9666c92c88a7f30b9cba5da182adb
+    networks:
+      control:
+        aliases:
+        - ${HUB_HOST}
+      edge: {}
+    volumes:
+    - type: bind
+      source: ./config/Caddyfile
+      target: /etc/caddy/Caddyfile
+      read_only: true
+      bind:
+        create_host_path: false
+    - type: volume
+      source: caddy-data
+      target: /data
+    - type: volume
+      source: caddy-config
+      target: /config
+    depends_on:
+      hub:
+        condition: service_healthy
+    ports:
+    - ${BIND_ADDRESS:-0.0.0.0}:${HUB_PORT:-8443}:${HUB_PORT:-8443}
+    platform: linux/amd64
+    environment:
+      HUB_HOST: ${HUB_HOST:?Set HUB_HOST in .env}
+      HUB_PORT: ${HUB_PORT:-8443}
+  hub:
+    restart: unless-stopped
+    environment:
+      MARIMOHUB_AI_BACKEND: none
+      MARIMOHUB_APP_BASE_URL: https://${HUB_HOST}:${HUB_PORT:-8443}
+      MARIMOHUB_AUTH_ALLOWED_EMAIL_DOMAINS: hub.local
+      MARIMOHUB_AUTH_BACKEND: oidc
+      MARIMOHUB_AUTH_OIDC_CLIENT_ID: marimohub
+      MARIMOHUB_AUTH_OIDC_ISSUER: https://${HUB_HOST}:${HUB_PORT:-8443}/auth/realms/marimohub
+      MARIMOHUB_AUTH_OIDC_REDIRECT_URI: https://${HUB_HOST}:${HUB_PORT:-8443}/api/auth/callback
+      MARIMOHUB_AUTOMATIC_THUMBNAILS: 'false'
+      MARIMOHUB_COMPUTE_BACKEND: docker
+      MARIMOHUB_COMPUTE_DOCKER_BIND_HOST: 127.0.0.1
+      MARIMOHUB_COMPUTE_DOCKER_HOST: container-network
+      MARIMOHUB_COMPUTE_DOCKER_NETWORK: ${COMPOSE_PROJECT_NAME:-marimohub-vm}-kernels
+      MARIMOHUB_COMPUTE_DOCKER_OWNER_TAG: ${COMPOSE_PROJECT_NAME:-marimohub-vm}
+      MARIMOHUB_COMPUTE_IMAGE: &sandbox docker.io/pach812/apps:sandbox-py315-20261127-amd64@sha256:4a0a5bed410c8eccf9db42c435215c82612c429c0c4ff8fbdb27fffc7bb2ebfb
+      MARIMOHUB_COMPUTE_PROFILES: ${COMPUTE_PROFILES:-local:cpu=2;mem=2Gi}
+      MARIMOHUB_DEFAULT_ROLE: none
+      MARIMOHUB_MAX_SESSIONS_PER_USER: '3'
+      MARIMOHUB_PERSIST_WORKSPACE: workspace
+      MARIMOHUB_RUN_MAINTENANCE: 'true'
+      MARIMOHUB_SANDBOX_EXPOSURE: proxy
+      MARIMOHUB_SANDBOX_PROXY_ACK_UNTRUSTED: 'true'
+      MARIMOHUB_SESSION_SNAPSHOT_INTERVAL_SECONDS: '30'
+      MARIMOHUB_STORAGE_BACKEND: fs
+      MARIMOHUB_STORAGE_FS_ROOT: /var/lib/marimohub
+      MARIMOHUB_SUPER_ADMINS: admin@hub.local
+      NODE_EXTRA_CA_CERTS: /etc/marimohub-ca/root.crt
+    env_file:
+    - path: ./state/hub.env
+      required: false
+    image: docker.io/pach812/apps:hub-docker-0.5.3-20261127-amd64@sha256:a778c09dd4730ee18df1f6b2e917ae16b9cd277b668480b8c3e9467aa178ae41
+    networks:
+      control: null
+      kernels: null
+    platform: linux/amd64
+    stop_grace_period: 2m30s
+    volumes:
+    - type: bind
+      source: /var/run/docker.sock
+      target: /var/run/docker.sock
+      bind:
+        create_host_path: false
+    - type: volume
+      source: hub-data
+      target: /var/lib/marimohub
+    - type: bind
+      source: ./state/ca
+      target: /etc/marimohub-ca
+      read_only: true
+      bind:
+        create_host_path: false
+    depends_on:
+      identity:
+        condition: service_healthy
+    healthcheck:
+      test:
+      - CMD
+      - node
+      - -e
+      - fetch('http://localhost:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))
+      timeout: 5s
+      interval: 10s
+      retries: 12
+      start_period: 20s
+  identity:
+    restart: unless-stopped
+    command:
+    - start
+    - --import-realm
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://identity-db:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_HEALTH_ENABLED: 'true'
+      KC_HOSTNAME: https://${HUB_HOST}:${HUB_PORT:-8443}/auth
+      KC_HTTP_ENABLED: 'true'
+      KC_PROXY_HEADERS: xforwarded
+      KC_HTTP_RELATIVE_PATH: /auth
+      KC_HTTP_MANAGEMENT_RELATIVE_PATH: /
+      KC_HTTP_MANAGEMENT_SCHEME: http
+    env_file:
+    - path: ./state/identity.env
+      required: false
+    image: docker.io/pach812/apps:keycloak-26.8.1-20261127-amd64@sha256:de6ed510b59cfcd25f129ba4118696fa10d4165eee921a8d846178b6d35d30f7
+    networks:
+      control: null
+    volumes:
+    - type: bind
+      source: ./state/realm.json
+      target: /opt/keycloak/data/import/marimohub-realm.json
+      read_only: true
+      bind:
+        create_host_path: false
+    depends_on:
+      identity-db:
+        condition: service_healthy
+    healthcheck:
+      test:
+      - CMD
+      - bash
+      - -ec
+      - exec 3<>/dev/tcp/127.0.0.1/9000; printf 'GET /health/ready HTTP/1.0\r\n\r\n' >&3; read -r line <&3; [[ "$$line" == *200* ]]
+      timeout: 5s
+      interval: 10s
+      retries: 18
+      start_period: 45s
+    platform: linux/amd64
+  identity-db:
+    restart: unless-stopped
+    env_file:
+    - path: ./state/database.env
+      required: false
+    image: docker.io/library/postgres:latest@sha256:1ffc019dae94eca6b09a49ca67d37398951346de3c3d0cfe23d8d4ca33da83fb
+    networks:
+      control: null
+    volumes:
+    - type: volume
+      source: identity-db
+      target: /var/lib/postgresql
+    healthcheck:
+      test:
+      - CMD-SHELL
+      - pg_isready -U keycloak -d keycloak
+      timeout: 5s
+      interval: 5s
+      retries: 20
+    platform: linux/amd64
+  sandbox-image:
+    image: *sandbox
+    platform: linux/amd64
+    profiles:
+    - images
+    entrypoint:
+    - 'true'
+volumes:
+  caddy-config: {}
+  caddy-data: {}
+  hub-data: {}
+  identity-db: {}
