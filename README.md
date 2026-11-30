@@ -26,7 +26,7 @@ bash scripts/setup.sh
 - Passwords: `state/*-password.txt`
 - Browser CA: `state/ca/root.crt`
 
-Trust the CA on the browser computer. Images require access to `pach812/apps`.
+Trust the CA on the browser computer. Images require access to `pach812/apps`. Internal Hub and Keycloak requests bypass environment proxies.
 
 ## Operate
 
