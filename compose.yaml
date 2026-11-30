@@ -44,7 +44,7 @@ services:
     environment:
       MARIMOHUB_AI_BACKEND: none
       MARIMOHUB_APP_BASE_URL: https://${HUB_HOST}:${HUB_PORT:-8443}
-      MARIMOHUB_AUTH_ALLOWED_EMAIL_DOMAINS: hub.local
+      MARIMOHUB_AUTH_ALLOWED_EMAIL_DOMAINS: ${ALLOWED_EMAIL_DOMAINS:-hub.local}
       MARIMOHUB_AUTH_BACKEND: oidc
       MARIMOHUB_AUTH_OIDC_CLIENT_ID: marimohub
       MARIMOHUB_AUTH_OIDC_ISSUER: https://${HUB_HOST}:${HUB_PORT:-8443}/auth/realms/marimohub

@@ -14,7 +14,7 @@ cd marimohub
 cp .env.example .env
 ```
 
-Set `HUB_HOST` in `.env` to the VM hostname. Then:
+Set `HUB_HOST` in `.env` to the VM hostname. Set comma-separated `ALLOWED_EMAIL_DOMAINS`, keeping `hub.local` for the initial admin. Then:
 
 ```bash
 docker login
