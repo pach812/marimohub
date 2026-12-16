@@ -1,7 +1,7 @@
 FROM ghcr.io/astral-sh/uv:latest AS uv
 FROM python:3.15-slim
 COPY --from=uv /uv /uvx /usr/local/bin/
-RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates libodbc2 && rm -rf /var/lib/apt/lists/*
 ENV UV_PROJECT_ENVIRONMENT=/opt/marimohub/venv UV_LINK_MODE=copy \
     VIRTUAL_ENV=/opt/marimohub/venv PATH=/opt/marimohub/venv/bin:$PATH \
     MARIMO_SKIP_UPDATE_CHECK=1 PYTHONUNBUFFERED=1
