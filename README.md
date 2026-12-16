@@ -47,7 +47,7 @@ docker compose --profile images pull
 docker compose up -d --no-build --pull never --wait
 ```
 
-New notebook sessions use the configured sandbox image. Image changes belong in `compose.yaml`.
+New notebook sessions use the sandbox in `compose.yaml`. Reuse its tag for compatible updates and update the digest after publishing.
 
 ## Migrate
 
