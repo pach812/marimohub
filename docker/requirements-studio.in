@@ -1,0 +1,2 @@
+-r /opt/marimohub/requirements.in
+marimo-studio>=0.4.1

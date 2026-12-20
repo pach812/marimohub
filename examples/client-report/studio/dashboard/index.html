@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Document processing</title>
+  <style>
+    body { margin: 0; color: CanvasText; background: Canvas; font: 1rem/1.5 system-ui, sans-serif; }
+    main { max-width: 48rem; margin: 8vh auto; padding: 0 6vw; }
+    header { border-top: 4px solid #0d9488; padding-top: 1.2rem; }
+    small { text-transform: uppercase; font-weight: 650; letter-spacing: .12em; }
+    h1 { font-size: clamp(1.8rem, 5vw, 3.2rem); line-height: 1.1; letter-spacing: -.04em; }
+    section { padding: 1.4rem; border-radius: .75rem; background: color-mix(in srgb, #0d9488 10%, Canvas); }
+    marimo-cell { display: block; margin: .5rem 0; }
+  </style>
+</head>
+<body>
+  <main id="app-shell" data-ready>
+    <header>
+      <small>Demo report · Synthetic data</small>
+      <h1>Document processing</h1>
+    </header>
+    <section aria-label="Processing status">
+      <marimo-cell name="completion"></marimo-cell>
+      <marimo-cell name="volume"></marimo-cell>
+      <marimo-cell name="remaining"></marimo-cell>
+    </section>
+  </main>
+</body>
+</html>

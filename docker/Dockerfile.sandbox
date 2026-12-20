@@ -1,16 +1,28 @@
+ARG PYTHON_VERSION=3.15
 FROM ghcr.io/astral-sh/uv:latest AS uv
-FROM python:3.15-slim
+FROM python:${PYTHON_VERSION}-slim AS base
 COPY --from=uv /uv /uvx /usr/local/bin/
 RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates libodbc2 && rm -rf /var/lib/apt/lists/*
 ENV UV_PROJECT_ENVIRONMENT=/opt/marimohub/venv UV_LINK_MODE=copy \
     VIRTUAL_ENV=/opt/marimohub/venv PATH=/opt/marimohub/venv/bin:$PATH \
     MARIMO_SKIP_UPDATE_CHECK=1 PYTHONUNBUFFERED=1
-COPY docker/requirements.in /opt/marimohub/requirements.in
+FROM base AS packages
+ARG REQUIREMENTS=requirements.in
+COPY docker/requirements*.in /opt/marimohub/
 RUN --mount=type=cache,id=marimohub-uv,target=/root/.cache/uv \
     uv venv /opt/marimohub/venv && UV_HTTP_TIMEOUT=900 UV_HTTP_RETRIES=2 UV_CONCURRENT_DOWNLOADS=1 uv pip install --python /opt/marimohub/venv/bin/python \
-    --upgrade --refresh -r /opt/marimohub/requirements.in \
+    --upgrade --refresh -r "/opt/marimohub/$REQUIREMENTS" \
     && uv pip freeze --python /opt/marimohub/venv/bin/python > /opt/marimohub/requirements.lock
-RUN useradd -m appuser && mkdir -p /workspace && chown -R appuser:appuser /workspace /opt/marimohub
+FROM base
+RUN useradd -m appuser && mkdir -p /workspace && chown appuser:appuser /workspace
+COPY --from=packages --chown=appuser:appuser /opt/marimohub /opt/marimohub
 USER appuser
 WORKDIR /workspace
+ENV UV_CACHE_DIR=/home/appuser/.cache/uv
+RUN if command -v marimo-studio >/dev/null; then \
+    version=$(python -c "from importlib.metadata import version; print(version('marimo-studio'))") && \
+    printf '# /// script\n# requires-python = ">=3.10,<3.15"\n# dependencies = ["marimo-studio==%s"]\n# ///\n' "$version" > /tmp/studio.py && \
+    uv export --quiet --script /tmp/studio.py --format requirements-txt --no-hashes --prune marimo -o /tmp/studio.txt >/dev/null && \
+    uv pip install --offline --python "$VIRTUAL_ENV" -r /tmp/studio.txt && \
+    rm /tmp/studio.py /tmp/studio.txt; fi
 CMD ["sleep", "infinity"]

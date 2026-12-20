@@ -49,6 +49,10 @@ docker compose up -d --no-build --pull never --wait
 
 New notebook sessions use the sandbox in `compose.yaml`. Reuse its tag for compatible updates and update the digest after publishing.
 
+## Reports
+
+[Studio dashboards](docs/studio.md) use an optional Python 3.14 sandbox.
+
 ## Migrate
 
 See [migration](docs/migration.md). Existing installations must be backed up before adoption; setup is for new installations.

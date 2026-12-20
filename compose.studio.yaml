@@ -1,0 +1,11 @@
+services:
+  hub:
+    environment:
+      MARIMOHUB_COMPUTE_IMAGE: docker.io/pach812/apps:sandbox-py315-amd64-v1@sha256:41c36fc6f3d05d160a46b067503e4015731209f2b15e45c870835e45cc34a133,docker.io/pach812/apps:sandbox-py314-amd64-v1@sha256:6c14735cccc5a99caf9c6fa17e0e6dfa9c580b8d3464738613a28b49c03aceed
+  studio-image:
+    image: docker.io/pach812/apps:sandbox-py314-amd64-v1@sha256:6c14735cccc5a99caf9c6fa17e0e6dfa9c580b8d3464738613a28b49c03aceed
+    platform: linux/amd64
+    profiles:
+    - images
+    entrypoint:
+    - 'true'
